@@ -1551,6 +1551,19 @@ public:
     return TSFTPAsynchronousQueue::Init();
   }
 
+  // A write failure caught in the receive handler is postponed so it does not
+  // escape PuTTY's event loop. After the last block the next Send() is the
+  // close, not SendRequest, so rethrow here before the upload is committed.
+  virtual void __fastcall Dispose(int ExpectedType)
+  {
+    if ((ExpectedType >= 0) && (FException.get() != nullptr))
+    {
+      std::unique_ptr<Exception> ExceptionOwner = std::move(FException);
+      RethrowException(ExceptionOwner.get());
+    }
+    TSFTPAsynchronousQueue::Dispose(ExpectedType);
+  }
+
   void __fastcall DisposeSafeWithErrorHandling()
   {
     DisposeSafe(SSH_FXP_STATUS);
